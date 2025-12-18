@@ -1,0 +1,9 @@
+logs/
+checkpoint*
+checkpoints/
+__MACOSX/
+__pycache__/vits.cpython-38.pyc
+runs/
+moco/__pycache__/
+dl_final_proj_results/
+.vscode/settings.json

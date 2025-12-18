@@ -23,8 +23,12 @@ __all__ = [
 
 
 class VisionTransformerMoCo(VisionTransformer):
-    def __init__(self, stop_grad_conv1=False, **kwargs):
+    def __init__(self, stop_grad_conv1=False, use_patch=False, **kwargs):
         super().__init__(**kwargs)
+        self.use_patch = use_patch
+        if self.use_patch:
+            self.head = nn.Linear(self.embed_dim * self.patch_embed.num_patches, kwargs.get('num_classes', 1000))
+
         # Use fixed 2D sin-cos position embedding
         self.build_2d_sincos_position_embedding()
 
@@ -68,15 +72,33 @@ class VisionTransformerMoCo(VisionTransformer):
         self.pos_embed = nn.Parameter(torch.cat([pe_token, pos_emb], dim=1))
         self.pos_embed.requires_grad = False
 
+    def forward_intermediates(self, x):
+        x = self.patch_embed(x)
+        cls_token = self.cls_token.expand(x.shape[0], -1, -1)
+        x = torch.cat((cls_token, x), dim=1)
+        x = self.pos_drop(x + self.pos_embed)
+        x = self.blocks(x)
+        x = self.norm(x)
+        return x
+
+    def forward(self, x):
+        if self.use_patch:
+            x = self.forward_intermediates(x)
+            x = x[:, 1:]
+            x = x.flatten(1)
+            x = self.head(x)
+            return x
+        return super().forward(x)
+
 
 class ConvStem(nn.Module):
     """ 
     ConvStem, from Early Convolutions Help Transformers See Better, Tete et al. https://arxiv.org/abs/2106.14881
     """
-    def __init__(self, img_size=96, patch_size=8, in_chans=3, embed_dim=768, norm_layer=None, flatten=True):
+    def __init__(self, img_size=96, patch_size=16, in_chans=3, embed_dim=768, norm_layer=None, flatten=True):
         super().__init__()
 
-        assert patch_size == 8, 'ConvStem only supports patch size of 8'
+        assert patch_size == 16, 'ConvStem only supports patch size of 16'
         assert embed_dim % 8 == 0, 'Embed dimension must be divisible by 8 for ConvStem'
 
         img_size = to_2tuple(img_size)
@@ -113,31 +135,39 @@ class ConvStem(nn.Module):
 
 
 def vit_small(**kwargs):
+    if 'patch_size' not in kwargs:
+        kwargs['patch_size'] = 16
     model = VisionTransformerMoCo(
-        img_size=96, patch_size=8, embed_dim=384, depth=12, num_heads=12, mlp_ratio=4, qkv_bias=True,
+        embed_dim=384, depth=12, num_heads=12, mlp_ratio=4, qkv_bias=True,
         norm_layer=partial(nn.LayerNorm, eps=1e-6), **kwargs)
     model.default_cfg = _cfg()
     return model
 
 def vit_base(**kwargs):
+    if 'patch_size' not in kwargs:
+        kwargs['patch_size'] = 16
     model = VisionTransformerMoCo(
-        img_size=96, patch_size=8, embed_dim=768, depth=12, num_heads=12, mlp_ratio=4, qkv_bias=True,
+        embed_dim=768, depth=12, num_heads=12, mlp_ratio=4, qkv_bias=True,
         norm_layer=partial(nn.LayerNorm, eps=1e-6), **kwargs)
     model.default_cfg = _cfg()
     return model
 
 def vit_conv_small(**kwargs):
     # minus one ViT block
+    if 'patch_size' not in kwargs:
+        kwargs['patch_size'] = 16
     model = VisionTransformerMoCo(
-        img_size=96, patch_size=8, embed_dim=384, depth=11, num_heads=12, mlp_ratio=4, qkv_bias=True,
+        embed_dim=384, depth=11, num_heads=12, mlp_ratio=4, qkv_bias=True,
         norm_layer=partial(nn.LayerNorm, eps=1e-6), embed_layer=ConvStem, **kwargs)
     model.default_cfg = _cfg()
     return model
 
 def vit_conv_base(**kwargs):
     # minus one ViT block
+    if 'patch_size' not in kwargs:
+        kwargs['patch_size'] = 16
     model = VisionTransformerMoCo(
-        img_size=96, patch_size=8, embed_dim=768, depth=11, num_heads=12, mlp_ratio=4, qkv_bias=True,
+        embed_dim=768, depth=11, num_heads=12, mlp_ratio=4, qkv_bias=True,
         norm_layer=partial(nn.LayerNorm, eps=1e-6), embed_layer=ConvStem, **kwargs)
     model.default_cfg = _cfg()
     return model

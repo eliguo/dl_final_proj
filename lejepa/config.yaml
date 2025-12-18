@@ -1,0 +1,7 @@
+lamb: 0.02
+V: 4 # view
+proj_dim: 64
+lr: 2e-3
+bs: 64
+epochs: 800
+entity: hu_zijin # Set your wandb organization/username here

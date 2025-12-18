@@ -1,0 +1,6 @@
+logs/
+outputs/
+wandb/
+__pycache__/byol.cpython-312.pyc
+*.out
+*.err
