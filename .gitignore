@@ -1,0 +1,9 @@
+
+# checkpoints / model weights
+*.pth
+*.pth.tar
+*.pt
+*.ckpt
+*.bin
+*.safetensors
+checkpoints/
